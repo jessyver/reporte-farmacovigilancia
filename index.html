@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Reporte de Farmacovigilancia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Importación de la librería PDF (la misma que ya tenías) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.2/html2pdf.bundle.min.js"></script>
+    
+    <!-- El código de autenticación y Firebase ha sido eliminado -->
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; color: #1f2937; }
+        .container { max-width: 1200px; margin: auto; padding: 2rem; }
+        .card { background-color: #ffffff; border-radius: 1rem; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); padding: 2rem; margin-bottom: 2rem; }
+        .section-title { font-size: 1.5rem; font-weight: bold; color: #0d9488; margin-bottom: 1.5rem; border-bottom: 2px solid #0d9488; padding-bottom: 0.5rem; }
+        label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
+        input[type="text"], input[type="number"], input[type="date"], input[type="time"], textarea, select { 
+            width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 0.5rem; 
+            background-color: #f9fafb; transition: all 0.2s ease-in-out; 
+        }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.25); }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: bold; cursor: pointer; transition: all 0.2s ease-in-out; }
+        .btn-primary { background-color: #0d9488; color: #ffffff; border: none; }
+        .btn-primary:hover { background-color: #0f766e; }
+        .btn-danger { background-color: #ef4444; color: #ffffff; border: none; }
+        .btn-danger:hover { background-color: #dc2626; }
+        .btn-warning { background-color: #f59e0b; color: #ffffff; border: none; }
+        .btn-warning:hover { background-color: #d97706; }
+        .btn-secondary { background-color: #f1f5f9; color: #0d9488; border: 1px solid #94a3b8; }
+        .btn-secondary:hover { background-color: #e2e8f0; }
+        .naranjo-table th, .naranjo-table td { border: 1px solid #e5e7eb; padding: 0.75rem; text-align: left; }
+        .naranjo-table th { background-color: #e2e8f0; font-weight: 600; }
+        .result-definida { background-color: #d1fae5; color: #065f46; padding: 0.5rem; border-radius: 0.5rem; }
+        .result-probable { background-color: #fef9c3; color: #854d0e; padding: 0.5rem; border-radius: 0.5rem; }
+        .result-posible { background-color: #fce7f3; color: #9d174d; padding: 0.5rem; border-radius: 0.5rem; }
+        .result-dudosa { background-color: #e0f2fe; color: #075985; padding: 0.5rem; border-radius: 0.5rem; }
+        .concomitant-item { border: 1px solid #ddd; padding: 1rem; border-radius: 0.75rem; margin-top: 1rem; background-color: #fcfcfc; }
+        
+        /* Estilo para ocultar el template del PDF SIN usar display:none */
+        .pdf-template-hidden {
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            width: 8.5in; 
+            height: 11in;
+            z-index: -10;
+            overflow: hidden;
+            background-color: white; 
+        }
+        /* Estilos para el mensaje de notificación temporal */
+        #notification-message {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            max-width: 300px;
+        }
+        .bg-success { background-color: #d1fae5; color: #065f46; }
+        .bg-error { background-color: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-3xl font-bold text-center text-teal-700 mb-6">Sistema de Reporte de Farmacovigilancia</h1>
+        <!-- Mensaje de notificación temporal -->
+        <div id="notification-message" class="hidden"></div>
+        
+        <!-- El gestor de reportes (CRUD) ha sido eliminado -->
+
+        <!-- Formulario Principal (Ahora siempre visible) -->
+        <div id="cuestionario-form" class="card">
+            <h2 class="section-title">Datos del Caso y Tipo de Reporte</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="form-group">
+                    <label for="ram-id">N° ID RAM (o ID de Caso):</label>
+                    <input type="text" id="ram-id" placeholder="ID del caso (Manual o Referencia)" data-field="ramId">
+                </div>
+                <div class="form-group">
+                    <label for="report-type-selector">Seleccione la Plantilla de Reporte:</label>
+                    <select id="report-type-selector" data-field="reportType">
+                        <option value="none">Seleccione...</option>
+                        <option value="clinico">Estudio Clínico</option>
+                        <option value="comunidad">Paciente / Comunidad</option>
+                        <option value="embarazo">Seguimiento de Embarazo</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Contenedor para el resto del formulario (Ahora siempre visible al seleccionar plantilla) -->
+            <div id="dynamic-form-container" class="mt-6 hidden">
+                <h2 class="section-title mt-8">Datos del Notificador</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="form-group"><label for="nombre-notificador">Nombre del Notificador:</label><input type="text" id="nombre-notificador" placeholder="Nombre completo" data-field="notificador.nombre"></div>
+                    <div class="form-group"><label for="tipo-notificador">Tipo de Notificador:</label><select id="tipo-notificador" data-field="notificador.tipo"><option value="">Seleccione</option><option value="profesional-salud">Profesional de la Salud</option><option value="titular-registro">Titular del Registro Sanitario</option><option value="paciente-consumidor">Paciente o Consumidor</option><option value="estudio-clinico">Estudio Clínico</option></select></div>
+                    <div class="form-group"><label for="profesion-notificador">Profesión:</label><input type="text" id="profesion-notificador" placeholder="Profesión" data-field="notificador.profesion"></div>
+                    <div class="form-group"><label for="telefono-notificador">Teléfono:</label><input type="tel" id="telefono-notificador" placeholder="Número de teléfono" data-field="notificador.telefono"></div>
+                    <div class="form-group"><label for="email-notificador">Correo Electrónico:</label><input type="email" id="email-notificador" placeholder="Email" data-field="notificador.email"></div>
+                    <div class="form-group"><label for="fecha-reporte">Fecha del Reporte:</label><input type="date" id="fecha-reporte" data-field="notificador.fechaReporte"></div>
+                </div>
+
+                <!-- SECCIÓN DE ESTUDIO CLÍNICO -->
+                <div id="estudio-clinico-container" class="hidden mt-4 pt-4 border-t border-gray-200">
+                    <h3 class="font-bold text-lg mb-4 text-teal-700">Datos del Estudio Clínico (Alineado e-Reporting)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="form-group"><label for="tipo-estudio">Tipo de Estudio:</label><input type="text" id="tipo-estudio" placeholder="Ej. Fase II, Observacional, etc." data-field="notificador.estudioClinico.tipo"></div>
+                        <div class="form-group"><label for="nombre-protocolo">Nombre de Estudio / Protocolo:</label><input type="text" id="nombre-protocolo" placeholder="Nombre completo del protocolo" data-field="notificador.estudioClinico.nombreProtocolo"></div>
+                        <div class="form-group"><label for="numero-estudio">Número de Estudio:</label><input type="text" id="numero-estudio" placeholder="Número de registro del estudio" data-field="notificador.estudioClinico.numeroEstudio"></div>
+                        <div class="form-group"><label for="periodo-estudio">Período de Estudio:</label><input type="text" id="periodo-estudio" placeholder="Ej. 2023 - 2025" data-field="notificador.estudioClinico.periodoEstudio"></div>
+                    </div>
+                </div>
+
+                <h2 class="section-title mt-8">Información del Paciente</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="form-group"><label for="id-paciente">ID/Iniciales del paciente:</label><input type="text" id="id-paciente" placeholder="Iniciales o ID" data-field="paciente.idIniciales"></div>
+                    <div class="form-group"><label for="edad">Edad:</label><input type="number" id="edad" placeholder="Edad" data-field="paciente.edad"></div>
+                    <div class="form-group"><label for="genero">Género:</label><select id="genero" data-field="paciente.genero"><option value="">Seleccione</option><option value="masculino">Masculino</option><option value="femenino">Femenino</option><option value="otro">Otro</option></select></div>
+                    <div class="form-group"><label for="peso">Peso (kg):</label><input type="number" id="peso" placeholder="Peso en kg" data-field="paciente.peso"></div>
+                    <div class="form-group"><label for="talla">Talla (cm):</label><input type="number" id="talla" placeholder="Talla en cm" data-field="paciente.talla"></div>
+                </div>
+                <div class="form-group mt-4">
+                    <label for="antecedentes-patologicos">Antecedentes Patológicos Relevantes:</label>
+                    <textarea id="antecedentes-patologicos" rows="4" placeholder="Enfermedades preexistentes, alergias, historial médico relevante, etc." data-field="paciente.antecedentesPatologicos"></textarea>
+                </div>
+
+                <!-- SECCIÓN DE EMBARAZO -->
+                <div id="embarazo-container" class="hidden mt-4 pt-4 border-t border-pink-300">
+                    <h3 class="font-bold text-lg mb-4 text-pink-700">Seguimiento de Embarazo (Alineación COFEPRIS)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="form-group"><label for="fecha-probable-parto">Fecha Probable de Parto (FPP):</label><input type="date" id="fecha-probable-parto" data-field="paciente.embarazo.fpp"></div>
+                        <div class="form-group"><label for="semanas-gestacion">Semanas de Gestación al momento del reporte:</label><input type="number" id="semanas-gestacion" placeholder="Semanas" data-field="paciente.embarazo.semanasGestacion"></div>
+                        <div class="form-group"><label for="trimestre-exposicion">Trimestre de Exposición (al medicamento):</label><select id="trimestre-exposicion" data-field="paciente.embarazo.trimestreExposicion"><option value="">Seleccione</option><option value="1">1° Trimestre</option><option value="2">2° Trimestre</option><option value="3">3° Trimestre</option></select></div>
+                    </div>
+                    <div class="form-group mt-4"><label for="historia-obstetrica">Historia Obstétrica Relevante (gestas, paras, abortos):</label><textarea id="historia-obstetrica" rows="2" data-field="paciente.embarazo.historiaObstetrica"></textarea></div>
+                    <div class="form-group"><label for="resultado-embarazo-final">Resultado Final del Embarazo (para seguimiento):</label><select id="resultado-embarazo-final" data-field="paciente.embarazo.resultadoFinal"><option value="">En seguimiento</option><option value="termino-normal">Término Normal</option><option value="termino-adverso">Término con Resultado Adverso</option><option value="aborto">Aborto (Espontáneo o Inducido)</option><option value="perdida">Pérdida (fetal o neonatal)</option></select></div>
+                </div>
+
+                <h2 class="section-title mt-8">Información del Medicamento Sospechoso</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="form-group"><label for="nombre-comercial">Nombre Comercial:</label><input type="text" id="nombre-comercial" data-field="medicamentoSospechoso.nombreComercial"></div>
+                    <div class="form-group"><label for="denominacion-generica">Denominación Genérica:</label><input type="text" id="denominacion-generica" data-field="medicamentoSospechoso.denominacionGenerica"></div>
+                    <div class="form-group"><label for="lote">Lote:</label><input type="text" id="lote" data-field="medicamentoSospechoso.lote"></div>
+                    <div class="form-group"><label for="registro-sanitario">Registro Sanitario:</label><input type="text" id="registro-sanitario" data-field="medicamentoSospechoso.registroSanitario"></div>
+                    <div class="form-group"><label for="via-administracion">Vía de Administración:</label><input type="text" id="via-administracion" data-field="medicamentoSospechoso.viaAdministracion"></div>
+                    <div class="form-group"><label for="dosis">Dosis:</label><input type="text" id="dosis" data-field="medicamentoSospechoso.dosis"></div>
+                    <div class="form-group"><label for="frecuencia">Frecuencia:</label><input type="text" id="frecuencia" data-field="medicamentoSospechoso.frecuencia"></div>
+                    <div class="form-group"><label>Fecha Inicio (Med.):</label><input type="date" id="fecha-inicio-medicamento" data-field="medicamentoSospechoso.fechaInicio" class="med-time-input"></div>
+                    <div class="form-group"><label>Hora Inicio (Med.):</label><input type="time" id="hora-inicio-medicamento" data-field="medicamentoSospechoso.horaInicio" class="med-time-input"></div>
+                    <div class="form-group"><label>Fecha Finalización (Med.):</label><input type="date" id="fecha-final-medicamento" data-field="medicamentoSospechoso.fechaFinal"></div>
+                    <div class="form-group"><label>Hora Finalización (Med.):</label><input type="time" id="hora-final-medicamento" data-field="medicamentoSospechoso.horaFinal"></div>
+                </div>
+
+                <!-- SECCIÓN DE MEDICAMENTOS CONCOMITANTES -->
+                <h2 class="section-title mt-8">Medicamentos Concomitantes</h2>
+                <div class="form-group">
+                    <label>¿Aplica Medicamentos Concomitantes?</label>
+                    <div class="flex space-x-4">
+                        <label><input type="radio" name="concomitantes-aplica" value="si" id="concomitantes-si"> Sí</label>
+                        <label><input type="radio" name="concomitantes-aplica" value="no" id="concomitantes-no" checked> No</label>
+                    </div>
+                </div>
+                <div id="concomitantes-container" class="hidden">
+                    <div id="concomitantes-list">
+                        <!-- Concomitantes se añadirán aquí -->
+                    </div>
+                    <button id="agregar-concomitante" class="btn btn-secondary mt-4 w-full">+ Agregar Medicamento Concomitante</button>
+                </div>
+
+                <!-- SECCIÓN DE REACCIONES (Múltiples) -->
+                <h2 class="section-title mt-8">Información de la Reacción(es)</h2>
+                <div id="reacciones-container">
+                    <!-- Reacción 1 (Causalidad) - Se inicializa con el template -->
+                </div>
+                <button id="agregar-reaccion" class="btn btn-secondary mt-4 w-full">+ Agregar otra Reacción</button>
+
+                <div class="flex flex-col sm:flex-row gap-4 mt-8">
+                    <!-- Botón para limpiar el formulario -->
+                    <button id="clear-form-btn" class="btn btn-secondary flex-1">Limpiar Formulario</button> 
+                    <button id="exportar-pdf" class="btn btn-primary flex-1">Exportar PDF</button>
+                    <!-- Los botones de guardar/eliminar/cancelar han sido eliminados -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- TEMPLATE OCULTO PARA LA GENERACIÓN DEL PDF FORMAL -->
+    <div id="pdf-report-template" class="pdf-template-hidden"></div>
+
+    <script>
+        let reaccionCounter = 0; // Contador global para el ID de reacciones
+        let concomitantCounter = 0; // Contador global para el ID de concomitantes
+
+        // --- Funciones de Utilidad (Avisos) ---
+
+        /** Muestra un mensaje de notificación temporal en la esquina superior derecha */
+        function showNotification(message, type = 'success') {
+            const notificationEl = document.getElementById('notification-message');
+            
+            // Limpiar clases y contenido
+            notificationEl.className = 'hidden';
+            notificationEl.innerHTML = '';
+            
+            // Aplicar clases de estilo y tipo
+            notificationEl.classList.remove('hidden', 'bg-success', 'bg-error');
+            notificationEl.classList.add(type === 'success' ? 'bg-success' : 'bg-error');
+            notificationEl.style.opacity = 1;
+            
+            notificationEl.innerHTML = `<p class="font-bold">${type === 'success' ? 'Éxito' : 'Error'}:</p><p>${message}</p>`;
+
+            // Ocultar después de 3 segundos
+            setTimeout(() => {
+                notificationEl.style.opacity = 0;
+                setTimeout(() => {
+                    notificationEl.classList.add('hidden');
+                }, 300); // Dar tiempo para la transición de opacidad
+            }, 3000);
+        }
+
+        // --- TEMPLATES ---
+
+        /** Genera el HTML para un ítem de reacción completo */
+        function getReaccionTemplate(index) {
+            return `
+                <div class="reaccion-item card p-4 mt-4" data-index="${index}" id="reaccion-${index}">
+                    <h3 class="font-bold text-lg mb-4 text-pink-700">Reacción #${index}</h3>
+                    ${index > 1 ? `<button type="button" class="float-right text-red-500 hover:text-red-700 delete-reaccion" data-index="${index}">Eliminar</button>` : ''}
+                    <div class="form-group"><label>Descripción de la Reacción:</label><textarea class="descripcion-reaccion" rows="3" data-field="reacciones[${index-1}].descripcionReaccion"></textarea></div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                        <div class="form-group"><label>Reacción Adversa / EA (Requerido para PDF):</label><input type="text" class="reaccion-adversa" data-field="reacciones[${index-1}].reaccionAdversa"></div>
+                        <div class="form-group"><label>Terminología MedDRA:</label><input type="text" class="terminologia-meddra" data-field="reacciones[${index-1}].terminologiaMeddra"></div>
+                        <div class="form-group"><label>Fecha Inicio (Reac.):</label><input type="date" class="fecha-inicio-reaccion reaction-time-input" data-field="reacciones[${index-1}].fechaInicio"></div>
+                        <div class="form-group"><label>Hora Inicio (Reac.):</label><input type="time" class="hora-inicio-reaccion reaction-time-input" data-field="reacciones[${index-1}].horaInicio"></div>
+                        <div class="form-group"><label>Fecha Término:</label><input type="date" class="fecha-termino-reaccion reaction-time-input" data-field="reacciones[${index-1}].fechaTermino"></div>
+                        <div class="form-group"><label>Hora Término:</label><input type="time" class="hora-termino-reaccion reaction-time-input" data-field="reacciones[${index-1}].horaTermino"></div>
+                        <div class="form-group">
+                            <label for="duracion-reaccion-${index}">Duración de la Reacción (Auto):</label>
+                            <input type="text" id="duracion-reaccion-${index}" class="duracion-reaccion" placeholder="Ej. 3 días, 4 horas, 1 mes" data-field="reacciones[${index-1}].duracion" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="tiempo-aparicion-${index}">Tiempo de Aparición (Auto):</label>
+                            <input type="text" id="tiempo-aparicion-${index}" class="tiempo-aparicion" placeholder="Ej. 30 minutos, 2 horas" data-field="reacciones[${index-1}].tiempoAparicion" readonly>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+                        <div class="form-group">
+                            <label>Severidad:</label>
+                            <div class="flex space-x-2"><label><input type="radio" class="severidad-reaccion" name="severidad-reaccion-${index}" value="leve"> Leve</label><label><input type="radio" class="severidad-reaccion" name="severidad-reaccion-${index}" value="moderada"> Moderada</label><label><input type="radio" class="severidad-reaccion" name="severidad-reaccion-${index}" value="grave"> Grave</label></div>
+                        </div>
+                        <div class="form-group">
+                            <label>Gravedad:</label>
+                            <div class="flex space-x-2"><label><input type="radio" class="gravedad-reaccion" name="gravedad-reaccion-${index}" value="grave"> Grave</label><label><input type="radio" class="gravedad-reaccion" name="gravedad-reaccion-${index}" value="no-grave"> No Grave</label></div>
+                        </div>
+                        <div class="form-group">
+                            <label>Grado de Calidad de la Información:</label>
+                            <select class="calidad-informacion" data-field="reacciones[${index-1}].calidadInformacion">
+                                <option value="0">Grado 0 (Incompleto)</option>
+                                <option value="1">Grado 1 (Mínimo)</option>
+                                <option value="2">Grado 2 (Adecuado)</option>
+                                <option value="3">Grado 3 (Alto)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Algoritmo de Causalidad de Naranjo -->
+                    <div class="naranjo-section mt-8">
+                        <h3 class="font-bold text-base mb-4 text-teal-700">Algoritmo de Causalidad de Naranjo</h3>
+                        <table class="naranjo-table w-full text-sm">
+                            <thead><tr><th>Pregunta</th><th>Sí</th><th>No</th><th>N/S/I</th><th>Puntaje</th></tr></thead>
+                            <tbody>
+                                <tr data-puntos="0"><td>1. ¿Hay informes previos de esta reacción?</td><td><label><input type="radio" name="p1-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p1-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p1-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>2. ¿Apareció la reacción después de administrar el medicamento sospechoso?</td><td><label><input type="radio" name="p2-${index}" data-score="2" value="2"> +2</label></td><td><label><input type="radio" name="p2-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p2-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>3. ¿Mejoró la reacción al suspender o administrar un antagonista específico?</td><td><label><input type="radio" name="p3-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p3-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p3-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>4. ¿Reapareció la reacción al readministrar el medicamento?</td><td><label><input type="radio" name="p4-${index}" data-score="2" value="2"> +2</label></td><td><label><input type="radio" name="p4-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p4-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>5. ¿Hay causas alternativas que por sí solas podrían haber causado la reacción?</td><td><label><input type="radio" name="p5-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p5-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p5-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>6. ¿Reapareció la reacción con placebo?</td><td><label><input type="radio" name="p6-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p6-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p6-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>7. ¿Se detectó el medicamento en la sangre u otros fluidos?</td><td><label><input type="radio" name="p7-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p7-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p7-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>8. ¿La reacción se volvió más severa al aumentar la dosis o menos severa al disminuirla?</td><td><label><input type="radio" name="p8-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p8-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p8-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>9. ¿El paciente tuvo una reacción similar a un medicamento análogo o similar?</td><td><label><input type="radio" name="p9-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p9-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p9-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>10. ¿Se confirmó la reacción por cualquier prueba objetiva?</td><td><label><input type="radio" name="p10-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p10-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p10-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="total-puntaje-naranjo font-bold text-lg mt-4">Puntaje Total: <span class="naranjo-score">0</span></div>
+                        <div class="resultado-naranjo-final naranjo-result text-center mt-2">Resultado de la Causalidad: <span class="causalidad-result result-dudosa">Aún no calculado</span></div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        /** Genera el HTML para un ítem de medicamento concomitante */
+        function getConcomitanteTemplate(index) {
+            return `
+                <div class="concomitant-item" data-index="${index}" id="concomitante-${index}">
+                    <h4 class="font-semibold text-base mb-2 text-gray-700">Medicamento Concomitante #${index}</h4>
+                    <button type="button" class="float-right text-red-500 hover:text-red-700 delete-concomitante" data-index="${index}">Eliminar</button>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="form-group"><label>Nombre Comercial:</label><input type="text" data-field="concomitantes[${index-1}].nombreComercial"></div>
+                        <div class="form-group"><label>Denominación Genérica:</label><input type="text" data-field="concomitantes[${index-1}].denominacionGenerica"></div>
+                        <div class="form-group"><label>Lote:</label><input type="text" data-field="concomitantes[${index-1}].lote"></div>
+                        <div class="form-group"><label>Vía de Administración:</label><input type="text" data-field="concomitantes[${index-1}].viaAdministracion"></div>
+                        <div class="form-group"><label>Dosis:</label><input type="text" data-field="concomitantes[${index-1}].dosis"></div>
+                        <div class="form-group"><label>Frecuencia:</label><input type="text" data-field="concomitantes[${index-1}].frecuencia"></div>
+                        <div class="form-group"><label>Fecha Inicio:</label><input type="date" data-field="concomitantes[${index-1}].fechaInicio"></div>
+                        <div class="form-group"><label>Fecha Finalización:</label><input type="date" data-field="concomitantes[${index-1}].fechaFinal"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        /** Convierte una duración en milisegundos a una cadena legible (días, horas, minutos) */
+        function formatDuration(ms) {
+            if (isNaN(ms) || ms <= 0) return 'N/A';
+
+            const days = Math.floor(ms / (1000 * 60 * 60 * 24));
+            ms %= (1000 * 60 * 60 * 24);
+            const hours = Math.floor(ms / (1000 * 60 * 60));
+            ms %= (1000 * 60 * 60);
+            const minutes = Math.floor(ms / (1000 * 60));
+
+            let parts = [];
+            if (days > 0) parts.push(`${days} día${days > 1 ? 's' : ''}`);
+            if (hours > 0) parts.push(`${hours} hora${hours > 1 ? 's' : ''}`);
+            if (minutes > 0) parts.push(`${minutes} minuto${minutes > 1 ? 's' : ''}`);
+
+            return parts.length > 0 ? parts.join(', ') : '< 1 minuto';
+        }
+
+        /**
+         * Calcula y actualiza la Duración de la Reacción y el Tiempo de Aparición.
+         * @param {HTMLElement} reaccionContainer - El contenedor de la reacción actual.
+         */
+        function calculateReactionTimes(reaccionContainer) {
+            const index = reaccionContainer.dataset.index;
+            
+            // 1. Duración de la Reacción (Fecha/Hora Fin - Fecha/Hora Inicio Reacción)
+            const fechaInicioReac = reaccionContainer.querySelector('.fecha-inicio-reaccion')?.value;
+            const horaInicioReac = reaccionContainer.querySelector('.hora-inicio-reaccion')?.value;
+            const fechaTermino = reaccionContainer.querySelector('.fecha-termino-reaccion')?.value;
+            const horaTermino = reaccionContainer.querySelector('.hora-termino-reaccion')?.value;
+
+            const duracionOutput = reaccionContainer.querySelector('.duracion-reaccion');
+            
+            if (fechaInicioReac && horaInicioReac && fechaTermino && horaTermino) {
+                const start = new Date(`${fechaInicioReac}T${horaInicioReac}:00`);
+                const end = new Date(`${fechaTermino}T${horaTermino}:00`);
+                
+                const durationMs = end.getTime() - start.getTime();
+                duracionOutput.value = formatDuration(durationMs);
+            } else {
+                duracionOutput.value = 'N/A (Faltan datos)';
+            }
+
+
+            // 2. Tiempo de Aparición (Fecha/Hora Inicio Reacción - Fecha/Hora Inicio Medicamento)
+            const fechaInicioMed = document.getElementById('fecha-inicio-medicamento')?.value;
+            const horaInicioMed = document.getElementById('hora-inicio-medicamento')?.value;
+            const aparicionOutput = reaccionContainer.querySelector('.tiempo-aparicion');
+
+            if (fechaInicioMed && horaInicioMed && fechaInicioReac && horaInicioReac) {
+                const medStart = new Date(`${fechaInicioMed}T${horaInicioMed}:00`);
+                const reactionStart = new Date(`${fechaInicioReac}T${horaInicioReac}:00`);
+
+                const aparicionMs = reactionStart.getTime() - medStart.getTime();
+                aparicionOutput.value = formatDuration(aparicionMs);
+            } else {
+                aparicionOutput.value = 'N/A (Faltan datos)';
+            }
+        }
+
+
+        // --- FUNCIONES DE LÓGICA DE FORMULARIO ---
+
+        /** Aplica la lógica de ocultar/mostrar secciones basada en la plantilla */
+        function applyTemplate(type) {
+            const dynamicFormContainer = document.getElementById('dynamic-form-container');
+            const estudioContainer = document.getElementById('estudio-clinico-container');
+            const embarazoContainer = document.getElementById('embarazo-container');
+            const tipoNotificadorSelect = document.getElementById('tipo-notificador');
+
+            estudioContainer.classList.add('hidden');
+            embarazoContainer.classList.add('hidden');
+            tipoNotificadorSelect.value = '';
+
+            if (type === 'clinico') {
+                estudioContainer.classList.remove('hidden');
+                tipoNotificadorSelect.value = 'titular-registro'; 
+                dynamicFormContainer.classList.remove('hidden');
+            } else if (type === 'embarazo') {
+                embarazoContainer.classList.remove('hidden');
+                tipoNotificadorSelect.value = 'profesional-salud'; 
+                dynamicFormContainer.classList.remove('hidden');
+            } else if (type === 'comunidad') {
+                tipoNotificadorSelect.value = 'paciente-consumidor'; 
+                dynamicFormContainer.classList.remove('hidden');
+            } else {
+                 dynamicFormContainer.classList.add('hidden');
+            }
+            
+            // Recalcula todos los tiempos al cambiar la plantilla, ya que la visibilidad cambia
+            document.querySelectorAll('.reaccion-item').forEach(calculateReactionTimes);
+        }
+
+        /** Reinicia el formulario y genera la primera reacción */
+        function resetForm(type) {
+            // Limpiar campos y contadores
+            document.querySelectorAll('#cuestionario-form [data-field]').forEach(input => {
+                if (input.type === 'radio' || input.type === 'checkbox') {
+                    input.checked = false;
+                } else if (input.tagName === 'SELECT') {
+                    // Solo si no es el selector principal
+                    if (input.id !== 'report-type-selector') {
+                        const defaultOption = input.querySelector('option[value=""]');
+                        input.value = defaultOption ? defaultOption.value : ''; 
+                    }
+                } else {
+                    input.value = '';
+                }
+            });
+            
+            document.getElementById('ram-id').value = ''; // Asegurar que el RAM ID se limpia
+            
+            // Asegurar que el selector de tipo se actualice
+            document.getElementById('report-type-selector').value = type;
+
+            // Resetear y generar primera reacción
+            reaccionCounter = 0;
+            const reaccionesContainer = document.getElementById('reacciones-container');
+            reaccionesContainer.innerHTML = '';
+            addReaccion(); 
+
+            // Resetear concomitantes
+            concomitantCounter = 0;
+            document.getElementById('concomitantes-list').innerHTML = '';
+            document.getElementById('concomitantes-no').checked = true;
+            toggleConcomitantes();
+
+            // Aplicar la plantilla
+            applyTemplate(type);
+            showNotification('Formulario limpiado y listo para un nuevo reporte.', 'success');
+        }
+        
+        /** Agrega una nueva sección de Reacción (incluye Naranjo) */
+        function addReaccion(data = null) {
+            reaccionCounter++;
+            const container = document.getElementById('reacciones-container');
+            const newReaccion = document.createElement('div');
+            newReaccion.innerHTML = getReaccionTemplate(reaccionCounter);
+            container.appendChild(newReaccion);
+            
+            const newReaccionContainer = document.getElementById(`reaccion-${reaccionCounter}`);
+
+            // AÑADIR EVENT LISTENERS PARA EL CÁLCULO AUTOMÁTICO DE TIEMPOS
+            newReaccionContainer.querySelectorAll('.reaction-time-input').forEach(input => {
+                input.addEventListener('change', () => calculateReactionTimes(newReaccionContainer));
+            });
+            // Recalcula los tiempos inmediatamente (en caso de que los tiempos del medicamento ya estén puestos)
+            calculateReactionTimes(newReaccionContainer); 
+
+
+            // Reasociar eventos de Naranjo al nuevo elemento
+            newReaccionContainer.querySelectorAll('.naranjo-table input[type="radio"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    calculateNaranjoScore(e.target.closest('.reaccion-item'));
+                });
+            });
+
+            // Reasociar evento de eliminar
+            if (reaccionCounter > 1) {
+                newReaccionContainer.querySelector('.delete-reaccion').addEventListener('click', (e) => {
+                    e.target.closest('.reaccion-item').remove();
+                });
+            }
+        }
+
+        /** Calcula el score de Naranjo */
+        function calculateNaranjoScore(container) {
+            let totalScore = 0;
+            container.querySelectorAll('.naranjo-table tbody tr').forEach(function(row) {
+                const selectedRadio = row.querySelector('input[type="radio"]:checked');
+                const score = selectedRadio ? parseInt(selectedRadio.dataset.score) : 0;
+                totalScore += score;
+                row.querySelector('.puntaje').textContent = score;
+            });
+
+            const scoreElement = container.querySelector('.naranjo-score');
+            const resultElement = container.querySelector('.causalidad-result');
+            
+            scoreElement.textContent = totalScore;
+            
+            let result = 'Dudosa';
+            let resultClass = 'result-dudosa';
+
+            if (totalScore >= 9) {
+                result = 'Definida';
+                resultClass = 'result-definida';
+            } else if (totalScore >= 5 && totalScore <= 8) {
+                result = 'Probable';
+                resultClass = 'result-probable';
+            } else if (totalScore >= 1 && totalScore <= 4) {
+                result = 'Posible';
+                resultClass = 'result-posible';
+            }
+
+            resultElement.textContent = result;
+            resultElement.parentNode.className = `resultado-naranjo-final text-center mt-2 ${resultClass}`;
+        }
+        
+        /** Controla la visibilidad de los medicamentos concomitantes */
+        function toggleConcomitantes() {
+            const container = document.getElementById('concomitantes-container');
+            const isChecked = document.getElementById('concomitantes-si').checked;
+            if (isChecked) {
+                container.classList.remove('hidden');
+                // Si no hay concomitantes, añade uno por defecto al cambiar a 'Sí'
+                if (document.getElementById('concomitantes-list').children.length === 0) {
+                    addConcomitante();
+                }
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        /** Agrega un nuevo medicamento concomitante */
+        function addConcomitante(data = null) {
+            concomitantCounter++;
+            const list = document.getElementById('concomitantes-list');
+            const newConcomitante = document.createElement('div');
+            newConcomitante.innerHTML = getConcomitanteTemplate(concomitantCounter);
+            list.appendChild(newConcomitante);
+
+            // Reasociar evento de eliminar
+            newConcomitante.querySelector('.delete-concomitante').addEventListener('click', (e) => {
+                e.target.closest('.concomitant-item').remove();
+            });
+        }
+
+        /** Extrae todos los datos del formulario con la estructura JSON */
+        function gatherFormData() {
+            const data = {
+                notificador: {},
+                paciente: {},
+                medicamentoSospechoso: {},
+                concomitantes: [],
+                reacciones: [],
+                ramId: document.getElementById('ram-id').value, 
+                reportType: document.getElementById('report-type-selector').value,
+            };
+
+            // 1. Recolección de campos usando data-field (recursiva para Notificador, Paciente, Medicamento)
+            document.querySelectorAll('#cuestionario-form [data-field]').forEach(input => {
+                const path = input.dataset.field.split('.');
+                let currentLevel = data;
+                const value = input.value;
+
+                if (path[0] !== 'reacciones' && path[0] !== 'concomitantes') {
+                    for (let i = 0; i < path.length; i++) {
+                        const key = path[i];
+                        if (i === path.length - 1) {
+                            // Skip ramId and reportType as they are collected above
+                            if (key !== 'ramId' && key !== 'reportType' && value) {
+                                currentLevel[key] = value;
+                            }
+                        } else {
+                            currentLevel[key] = currentLevel[key] || {};
+                            currentLevel = currentLevel[key];
+                        }
+                    }
+                }
+            });
+
+            // 2. Recolección de Reacciones (incluye Naranjo)
+            document.querySelectorAll('#reacciones-container .reaccion-item').forEach((container, index) => {
+                const reaccionData = {};
+                
+                // Campos simples
+                container.querySelectorAll('[data-field^="reacciones"]').forEach(input => {
+                    const fieldName = input.dataset.field.split('.').pop();
+                    reaccionData[fieldName] = input.value;
+                });
+
+                // Radios de Severidad/Gravedad
+                reaccionData.severidad = container.querySelector(`.severidad-reaccion[name="severidad-reaccion-${index + 1}"]:checked`)?.value || 'N/A';
+                reaccionData.gravedad = container.querySelector(`.gravedad-reaccion[name="gravedad-reaccion-${index + 1}"]:checked`)?.value || 'N/A';
+                reaccionData.calidadInformacion = container.querySelector('.calidad-informacion')?.value || '0';
+
+
+                // Naranjo
+                const naranjoAnswers = {};
+                container.querySelectorAll('.naranjo-table tbody tr').forEach((qEl, qIndex) => {
+                    const question = qEl.querySelector('td:first-child').textContent.trim();
+                    const answer = container.querySelector(`input[name="p${qIndex + 1}-${index + 1}"]:checked`)?.value || '0'; 
+                    naranjoAnswers[question] = answer;
+                });
+
+                reaccionData.naranjo = {
+                    score: parseInt(container.querySelector('.naranjo-score').textContent),
+                    resultado: container.querySelector('.causalidad-result').textContent,
+                    respuestas: naranjoAnswers
+                };
+
+                data.reacciones.push(reaccionData);
+            });
+            
+            // 3. Recolección de Medicamentos Concomitantes
+            if (document.getElementById('concomitantes-si').checked) {
+                document.querySelectorAll('#concomitantes-list .concomitant-item').forEach((container) => {
+                    const concomitantData = {};
+                    container.querySelectorAll('[data-field^="concomitantes"]').forEach(input => {
+                        const fieldName = input.dataset.field.split('.').pop();
+                        concomitantData[fieldName] = input.value;
+                    });
+                    data.concomitantes.push(concomitantData);
+                });
+            }
+
+            return data;
+        }
+
+        // --- FUNCIONES DE GENERACIÓN DE PDF FORMAL ---
+        
+        /** Genera el HTML estructurado y con estilos inline para el PDF. */
+        function generateReportHTML(data) {
+            // Helper para formatear secciones de datos (Notificador/Paciente)
+            const formatSection = (title, items) => {
+                let html = `<div style="margin-bottom: 20px; border-bottom: 2px solid #0d9488; padding-bottom: 5px;">
+                                <h3 style="font-size: 1.2rem; font-weight: bold; color: #0d9488;">${title}</h3>
+                            </div>
+                            <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.9rem;"><tbody>`;
+                
+                let counter = 0;
+                // Filtrar elementos vacíos o nulos para que no aparezcan en el PDF
+                const filteredItems = Object.fromEntries(Object.entries(items).filter(([_, v]) => v));
+
+                for (const [label, value] of Object.entries(filteredItems)) {
+                    if (counter % 2 === 0) {
+                        html += `<tr>`;
+                    }
+                    html += `<td style="width: 25%; font-weight: 600; padding: 5px 10px; border: 1px solid #e5e7eb; background-color: #f3f4f6;">${label}</td>
+                             <td style="width: 25%; padding: 5px 10px; border: 1px solid #e5e7eb; word-break: break-all;">${value || 'N/A'}</td>`;
+                    
+                    if (counter % 2 !== 0) {
+                        html += `</tr>`;
+                    }
+                    counter++;
+                }
+                
+                // Cierra la fila si el número de elementos par
+                if (counter > 0 && counter % 2 !== 0) {
+                       html += `<td colspan="2" style="border: none;"></td></tr>`;
+                }
+                
+                html += `</tbody></table>`;
+                return html;
+            };
+            
+            // Helper para tabla de medicamentos
+            const getMedicationTable = (meds, title) => {
+                // Filtra medicamentos que no tengan al menos un nombre
+                const validMeds = meds.filter(med => med.denominacionGenerica || med.nombreComercial);
+
+                if (!validMeds || validMeds.length === 0) {
+                    return `<div style="margin-top: 20px;"><h4 style="font-size: 1.1rem; font-weight: bold; color: #1f2937;">${title}</h4><p style="font-style: italic; font-size: 0.9rem;">No se registraron ${title.split(' ')[1].toLowerCase()}.</p></div>`;
+                }
+
+                let html = `<div style="margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; margin-top: 25px;">
+                                <h4 style="font-size: 1.1rem; font-weight: bold; color: #1f2937;">${title}</h4>
+                            </div>
+                            <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.85rem;">
+                                <thead>
+                                    <tr style="background-color: #e2e8f0;">
+                                        <th style="padding: 8px; border: 1px solid #ddd;">Denominación Genérica</th>
+                                        <th style="padding: 8px; border: 1px solid #ddd;">Nombre Comercial</th>
+                                        <th style="padding: 8px; border: 1px solid #ddd;">Dosis/Frecuencia</th>
+                                        <th style="padding: 8px; border: 1px solid #ddd;">Inicio</th>
+                                        <th style="padding: 8px; border: 1px solid #ddd;">Fin</th>
+                                    </tr>
+                                </thead><tbody>`;
+
+                validMeds.forEach(med => {
+                    html += `<tr>
+                                <td style="padding: 8px; border: 1px solid #ddd;">${med.denominacionGenerica || 'N/A'}</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">${med.nombreComercial || 'N/A'}</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">${med.dosis || 'N/A'} / ${med.frecuencia || 'N/A'}</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">${med.fechaInicio || 'N/A'}</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">${med.fechaFinal || 'N/A'}</td>
+                            </tr>`;
+                });
+
+                html += `</tbody></table>`;
+                return html;
+            }
+
+            // --- Data Mapping ---
+            
+            const patientData = {
+                'ID/Iniciales': data.paciente.idIniciales,
+                'Edad': data.paciente.edad,
+                'Género': data.paciente.genero,
+                'Peso (kg)': data.paciente.peso,
+                'Talla (cm)': data.paciente.talla,
+                'Antecedentes Patológicos Relevantes': data.paciente.antecedentesPatologicos,
+            };
+            
+            const notifierData = {
+                'Nombre': data.notificador.nombre,
+                'Tipo': data.notificador.tipo,
+                'Profesión': data.notificador.profesion,
+                'Teléfono': data.notificador.telefono,
+                'Email': data.notificador.email,
+                'Fecha Reporte': data.notificador.fechaReporte,
+            };
+            
+            // Medicamento sospechoso (convertir a formato de array para usar la misma función)
+            const suspectMedArray = [{
+                nombreComercial: data.medicamentoSospechoso.nombreComercial,
+                denominacionGenerica: data.medicamentoSospechoso.denominacionGenerica,
+                lote: data.medicamentoSospechoso.lote,
+                viaAdministracion: data.medicamentoSospechoso.viaAdministracion,
+                dosis: data.medicamentoSospechoso.dosis,
+                frecuencia: data.medicamentoSospechoso.frecuencia,
+                fechaInicio: data.medicamentoSospechoso.fechaInicio,
+                fechaFinal: data.medicamentoSospechoso.fechaFinal,
+            }];
+            
+            let reactionsHTML = '';
+            
+            data.reacciones.forEach((reaccion, index) => {
+                
+                let naranjoRows = '';
+                
+                if (reaccion.naranjo && reaccion.naranjo.respuestas) {
+                    const questionList = [
+                        "1. ¿Hay informes previos de esta reacción?",
+                        "2. ¿Apareció la reacción después de administrar el medicamento sospechoso?",
+                        "3. ¿Mejoró la reacción al suspender o administrar un antagonista específico?",
+                        "4. ¿Reapareció la reacción al readministrar el medicamento?",
+                        "5. ¿Hay causas alternativas que por sí solas podrían haber causado la reacción?",
+                        "6. ¿Reapareció la reacción con placebo?",
+                        "7. ¿Se detectó el medicamento en la sangre u otros fluidos?",
+                        "8. ¿La reacción se volvió más severa al aumentar la dosis o menos severa al disminuirla?",
+                        "9. ¿El paciente tuvo una reacción similar a un medicamento análogo o similar?",
+                        "10. ¿Se confirmó la reacción por cualquier prueba objetiva?",
+                    ];
+                    
+                    questionList.forEach((question, qIndex) => {
+                        const scoreStr = reaccion.naranjo.respuestas[question] || '0'; 
+                        const score = parseInt(scoreStr);
+                        
+                        naranjoRows += `<tr style="border-bottom: 1px solid #eee;">
+                                            <td style="padding: 5px; width: 85%;">${question}</td>
+                                            <td style="padding: 5px; font-weight: bold; text-align: center; width: 15%;">${score > 0 ? '+' : ''}${score}</td>
+                                        </tr>`;
+                    });
+                }
+
+                const causalidadClass = reaccion.naranjo.resultado === 'Definida' ? '#d1fae5' : 
+                                         reaccion.naranjo.resultado === 'Probable' ? '#fef9c3' : 
+                                         reaccion.naranjo.resultado === 'Posible' ? '#fce7f3' : '#e0f2fe';
+                
+                const causalidadColor = reaccion.naranjo.resultado === 'Definida' ? '#065f46' : 
+                                         reaccion.naranjo.resultado === 'Probable' ? '#854d0e' : 
+                                         reaccion.naranjo.resultado === 'Posible' ? '#9d174d' : '#075985';
+                                        
+                reactionsHTML += `
+                    <div style="margin-top: 25px; border: 1px solid #ccc; padding: 15px; border-radius: 8px; page-break-inside: avoid;">
+                        <h4 style="font-size: 1.2rem; font-weight: bold; color: #ef4444; border-bottom: 1px solid #fecaca; padding-bottom: 5px; margin-bottom: 15px;">Reacción Adversa #${index + 1}: ${reaccion.reaccionAdversa || 'Sin Título'}</h4>
+                        
+                        <!-- Datos de la Reacción -->
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 0.9rem;">
+                            <tr>
+                                <td style="width: 25%; font-weight: 600; padding: 5px;">MedDRA:</td><td style="width: 25%; padding: 5px;">${reaccion.terminologiaMeddra || 'N/A'}</td>
+                                <td style="width: 25%; font-weight: 600; padding: 5px;">Inicio:</td><td style="width: 25%; padding: 5px;">${reaccion.fechaInicio || 'N/A'} ${reaccion.horaInicio || ''}</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight: 600; padding: 5px;">Duración:</td><td style="padding: 5px;">${reaccion.duracion || 'N/A'}</td>
+                                <td style="font-weight: 600; padding: 5px;">Severidad:</td><td style="padding: 5px; text-transform: capitalize;">${reaccion.severidad || 'N/A'}</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight: 600; padding: 5px;">Gravedad:</td><td style="padding: 5px; text-transform: capitalize;">${reaccion.gravedad?.replace('-', ' ') || 'N/A'}</td>
+                                <td style="font-weight: 600; padding: 5px;">Calidad Inf.:</td><td style="padding: 5px;">${reaccion.calidadInformacion || '0'}</td>
+                            </tr>
+                        </table>
+
+                        <p style="font-weight: 600; margin-top: 10px;">Descripción Detallada:</p>
+                        <p style="padding: 8px; border: 1px dashed #ddd; background-color: #fafafa; white-space: pre-wrap; font-size: 0.9rem;">${reaccion.descripcionReaccion || 'Sin descripción detallada.'}</p>
+                        
+                        <!-- Resultados de Causalidad -->
+                        <div style="margin-top: 20px; border-top: 1px solid #0d9488; padding-top: 10px;">
+                            <h5 style="font-size: 1.1rem; font-weight: bold; color: #0d9488; margin-bottom: 10px;">Resultado de Causalidad (Algoritmo de Naranjo)</h5>
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                <div style="flex-grow: 1; margin-right: 15px;">
+                                    <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
+                                        <thead>
+                                            <tr style="background-color: #e6fffa;"><th style="padding: 5px; border: 1px solid #ccc; width: 85%;">Criterio de Naranjo</th><th style="padding: 5px; border: 1px solid #ccc; width: 15%;">Puntos</th></tr>
+                                        </thead>
+                                        <tbody>${naranjoRows}</tbody>
+                                    </table>
+                                </div>
+                                <div style="width: 20%; text-align: center; flex-shrink: 0; padding: 10px; border: 1px solid #ccc; border-radius: 5px;">
+                                    <p style="font-size: 0.9rem; font-weight: bold; color: #4b5563;">Puntaje Final</p>
+                                    <p style="font-size: 2.2rem; font-weight: bold; color: #0d9488; margin: 5px 0;">${reaccion.naranjo.score}</p>
+                                    <p style="padding: 8px; border-radius: 5px; font-weight: bold; color: ${causalidadColor}; background-color: ${causalidadClass};">
+                                        ${reaccion.naranjo.resultado}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+            });
+
+
+            // --- Estructura Principal del Reporte PDF ---
+            return `
+                <div style="font-family: 'Inter', sans-serif; padding: 20px;">
+                    <!-- Encabezado -->
+                    <div style="text-align: center; margin-bottom: 30px; border-bottom: 3px solid #0d9488; padding-bottom: 10px;">
+                        <h1 style="font-size: 1.8rem; font-weight: bold; color: #1f2937; margin-bottom: 5px;">REPORTE FORMAL DE FARMACOVIGILANCIA</h1>
+                        <p style="font-size: 1.1rem; color: #0d9488;">Sistema de Gestión y Causalidad de Reacciones Adversas a Medicamentos (RAM)</p>
+                    </div>
+
+                    <!-- Resumen del Caso -->
+                    <div style="background-color: #e6fffa; border: 1px solid #b2f5ea; padding: 15px; border-radius: 8px; margin-bottom: 30px;">
+                        <table style="width: 100%; font-size: 1rem; font-weight: 600;">
+                            <tr>
+                                <td style="width: 33%;">ID de Caso (RAM): <span style="color: #0d9488; font-size: 1.1rem;">${data.ramId || 'N/A'}</span></td>
+                                <td style="width: 33%;">Tipo de Reporte: <span style="color: #0d9488; text-transform: capitalize;">${data.reportType?.replace('-', ' ') || 'N/A'}</span></td>
+                                <td style="width: 33%;">Fecha Generación: <span style="color: #0d9488;">${new Date().toLocaleDateString('es-ES')}</span></td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <!-- Datos del Notificador -->
+                    ${formatSection('1. Información del Notificador', notifierData)}
+
+                    <!-- Datos de Estudio Clínico si aplica -->
+                    ${data.reportType === 'clinico' && data.notificador.estudioClinico ? formatSection('1.1. Datos de Estudio Clínico', {
+                        'Tipo de Estudio': data.notificador.estudioClinico?.tipo,
+                        'Nombre Protocolo': data.notificador.estudioClinico?.nombreProtocolo,
+                        'Número de Estudio': data.notificador.estudioClinico?.numeroEstudio,
+                        'Período de Estudio': data.notificador.estudioClinico?.periodoEstudio,
+                    }) : ''}
+                    
+                    <!-- Datos del Paciente -->
+                    ${formatSection('2. Información del Paciente', patientData)}
+                    
+                    <!-- Datos del Embarazo si aplica -->
+                    ${data.reportType === 'embarazo' && data.paciente.embarazo ? formatSection('2.1. Seguimiento de Embarazo', {
+                        'FPP': data.paciente.embarazo?.fpp,
+                        'Semanas de Gestación': data.paciente.embarazo?.semanasGestacion,
+                        'Trimestre Exposición': data.paciente.embarazo?.trimestreExposicion,
+                        'Historia Obstétrica': data.paciente.embarazo?.historiaObstetrica,
+                        'Resultado Final': data.paciente.embarazo?.resultadoFinal,
+                    }) : ''}
+                    
+                    <!-- Medicamentos -->
+                    <div style="page-break-before: auto;">
+                        ${getMedicationTable(suspectMedArray, '3. Medicamento Sospechoso')}
+                        ${getMedicationTable(data.concomitantes, '4. Medicamentos Concomitantes')}
+                    </div>
+
+                    <!-- Secciones de Reacción y Causalidad -->
+                    <div style="page-break-before: auto;">
+                        <h2 style="font-size: 1.5rem; font-weight: bold; color: #0d9488; margin-bottom: 15px; border-bottom: 2px solid #0d9488; padding-bottom: 5px; margin-top: 30px;">5. Reacciones Adversas y Evaluación de Causalidad</h2>
+                        ${reactionsHTML}
+                    </div>
+
+                    <!-- Pie de página o sección de firma -->
+                    <div style="margin-top: 50px; text-align: right; border-top: 1px solid #ccc; padding-top: 15px; font-size: 0.8rem; color: #6b7280;">
+                        Documento generado automáticamente por el Sistema de Farmacovigilancia. V1.0.
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- EVENT HANDLERS / INITIALIZATION ---
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            // Inicializar la primera reacción al cargar el DOM y limpiar el formulario
+            addReaccion(); 
+            applyTemplate('none');
+            // Inicializa el botón de limpiar
+            document.getElementById('clear-form-btn').addEventListener('click', () => resetForm('none'));
+
+            // 1. Selector de Plantilla
+            document.getElementById('report-type-selector').addEventListener('change', (e) => {
+                applyTemplate(e.target.value);
+            });
+            
+            // 2. Botón de Agregar Reacción 
+            document.getElementById('agregar-reaccion').addEventListener('click', () => addReaccion());
+            
+            // 3. Lógica de Medicamentos Concomitantes
+            document.getElementById('concomitantes-container').addEventListener('click', (e) => {
+                if (e.target.classList.contains('delete-concomitante')) {
+                    e.target.closest('.concomitant-item').remove();
+                }
+            });
+            document.getElementById('agregar-concomitante').addEventListener('click', () => addConcomitante());
+            document.getElementById('concomitantes-si').addEventListener('change', toggleConcomitantes);
+            document.getElementById('concomitantes-no').addEventListener('change', toggleConcomitantes);
+
+            // 4. Delegación de eventos para el algoritmo de Naranjo
+            document.getElementById('reacciones-container').addEventListener('change', (e) => {
+                if (e.target.closest('.naranjo-table') && e.target.type === 'radio') {
+                    calculateNaranjoScore(e.target.closest('.reaccion-item'));
+                }
+            });
+
+            // 5. NUEVO: Eventos para recalcular tiempos al cambiar los datos del medicamento
+            document.querySelectorAll('.med-time-input').forEach(input => {
+                input.addEventListener('change', () => {
+                    document.querySelectorAll('.reaccion-item').forEach(calculateReactionTimes);
+                });
+            });
+
+
+            // 6. PDF Export 
+             document.getElementById('exportar-pdf').addEventListener('click', function() {
+                const $btn = this;
+                $btn.disabled = true;
+                $btn.textContent = 'Generando...';
+
+                // 1. Recolectar datos
+                const reportData = gatherFormData();
+                const templateElement = document.getElementById('pdf-report-template');
+                
+                // Validación mínima para PDF
+                if (!reportData.reportType || reportData.reportType === 'none') {
+                    showNotification('ERROR: Seleccione el Tipo de Reporte.', 'error');
+                    $btn.disabled = false;
+                    $btn.textContent = 'Exportar PDF';
+                    return;
+                }
+                if (reportData.reacciones.length === 0 || !reportData.reacciones[0].reaccionAdversa) {
+                    showNotification('ERROR: Complete al menos el campo "Reacción Adversa / EA" de la Reacción #1.', 'error');
+                    $btn.disabled = false;
+                    $btn.textContent = 'Exportar PDF';
+                    return;
+                }
+
+                // 2. Generar el contenido estructurado del reporte
+                templateElement.innerHTML = generateReportHTML(reportData);
+
+                // Habilitar visibilidad inmediatamente para la captura
+                templateElement.classList.remove('pdf-template-hidden');
+                templateElement.style.display = 'block';
+                
+                // 3. Opciones de PDF
+                const opt = {
+                    margin: 0.5,
+                    filename: `reporte_ram_${reportData.ramId || 'nuevo'}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2 },
+                    jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+                };
+
+                // 4. Generar y guardar el PDF desde el template
+                html2pdf().from(templateElement).set(opt).save().then(() => {
+                    showNotification('El reporte se ha exportado como PDF.', 'success');
+                }).catch(error => {
+                    console.error("Error al generar PDF:", error);
+                    showNotification('ERROR: No se pudo generar el PDF. Revise la consola.', 'error');
+                }).finally(() => {
+                    // Restaurar el estado del botón y el template
+                    templateElement.style.display = 'none';
+                    templateElement.classList.add('pdf-template-hidden');
+                    templateElement.innerHTML = '';
+                    $btn.disabled = false;
+                    $btn.textContent = 'Exportar PDF';
+                });
+            });
+        });
+    </script>
+</body>
+</html>

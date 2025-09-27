@@ -63,6 +63,23 @@
         }
         .bg-success { background-color: #d1fae5; color: #065f46; }
         .bg-error { background-color: #fee2e2; color: #991b1b; }
+
+        /* Estilos específicos para la causalidad OMS-UMC en PDF */
+        .oms-umc-cierta { background-color: #d1fae5; color: #065f46; }
+        .oms-umc-probable { background-color: #fef9c3; color: #854d0e; }
+        .oms-umc-posible { background-color: #fce7f3; color: #9d174d; }
+        .oms-umc-improbable { background-color: #e0f2fe; color: #075985; }
+        .oms-umc-n/a { background-color: #f3f4f6; color: #6b7280; }
+
+        /* Estilo para el resultado en vivo de Naranjo */
+        .naranjo-result-display {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 0.5rem;
+        }
+
     </style>
 </head>
 <body>
@@ -71,8 +88,6 @@
         <!-- Mensaje de notificación temporal -->
         <div id="notification-message" class="hidden"></div>
         
-        <!-- El gestor de reportes (CRUD) ha sido eliminado -->
-
         <!-- Formulario Principal (Ahora siempre visible) -->
         <div id="cuestionario-form" class="card">
             <h2 class="section-title">Datos del Caso y Tipo de Reporte</h2>
@@ -146,13 +161,39 @@
                     <div class="form-group"><label for="denominacion-generica">Denominación Genérica:</label><input type="text" id="denominacion-generica" data-field="medicamentoSospechoso.denominacionGenerica"></div>
                     <div class="form-group"><label for="lote">Lote:</label><input type="text" id="lote" data-field="medicamentoSospechoso.lote"></div>
                     <div class="form-group"><label for="registro-sanitario">Registro Sanitario:</label><input type="text" id="registro-sanitario" data-field="medicamentoSospechoso.registroSanitario"></div>
-                    <div class="form-group"><label for="via-administracion">Vía de Administración:</label><input type="text" id="via-administracion" data-field="medicamentoSospechoso.viaAdministracion"></div>
-                    <div class="form-group"><label for="dosis">Dosis:</label><input type="text" id="dosis" data-field="medicamentoSospechoso.dosis"></div>
-                    <div class="form-group"><label for="frecuencia">Frecuencia:</label><input type="text" id="frecuencia" data-field="medicamentoSospechoso.frecuencia"></div>
+                    
+                    <div class="form-group">
+                        <label for="via-administracion">Vía de Administración:</label>
+                        <select id="via-administracion" data-field="medicamentoSospechoso.viaAdministracion">
+                            <option value="">Seleccione la Vía...</option>
+                            <option value="oral">Oral</option>
+                            <option value="intravenosa">Intravenosa (IV)</option>
+                            <option value="intramuscular">Intramuscular (IM)</option>
+                            <option value="subcutanea">Subcutánea</option>
+                            <option value="topica">Tópica / Cutánea</option>
+                            <option value="inhalatoria">Inhalatoria</option>
+                            <option value="nasal">Nasal</option>
+                            <option value="rectal">Rectal</option>
+                            <option value="vaginal">Vaginal</option>
+                            <option value="oftalmica">Oftálmica</option>
+                            <option value="otica">Ótica</option>
+                            <option value="otra">Otra</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group"><label for="dosis">Dosis:</label><input type="text" id="dosis" placeholder="Ej: 50 mg, 1 g, 20 UI" data-field="medicamentoSospechoso.dosis"></div>
+                    <div class="form-group"><label for="frecuencia">Frecuencia:</label><input type="text" id="frecuencia" placeholder="Ej: Cada 8 horas, 1 vez al día, Dosis única" data-field="medicamentoSospechoso.frecuencia"></div>
                     <div class="form-group"><label>Fecha Inicio (Med.):</label><input type="date" id="fecha-inicio-medicamento" data-field="medicamentoSospechoso.fechaInicio" class="med-time-input"></div>
                     <div class="form-group"><label>Hora Inicio (Med.):</label><input type="time" id="hora-inicio-medicamento" data-field="medicamentoSospechoso.horaInicio" class="med-time-input"></div>
                     <div class="form-group"><label>Fecha Finalización (Med.):</label><input type="date" id="fecha-final-medicamento" data-field="medicamentoSospechoso.fechaFinal"></div>
                     <div class="form-group"><label>Hora Finalización (Med.):</label><input type="time" id="hora-final-medicamento" data-field="medicamentoSospechoso.horaFinal"></div>
+
+                    <!-- NUEVO CAMPO DE INDICACIÓN -->
+                    <div class="form-group col-span-full">
+                        <label for="indicacion-sospechoso">Indicación Terapéutica (Sospechoso):</label>
+                        <input type="text" id="indicacion-sospechoso" placeholder="Motivo de la prescripción del medicamento sospechoso" data-field="medicamentoSospechoso.indicacion">
+                    </div>
+
                 </div>
 
                 <!-- SECCIÓN DE MEDICAMENTOS CONCOMITANTES -->
@@ -250,11 +291,11 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
                         <div class="form-group">
-                            <label>Severidad:</label>
+                            <label>Severidad (Clínica):</label>
                             <div class="flex space-x-2"><label><input type="radio" class="severidad-reaccion" name="severidad-reaccion-${index}" value="leve"> Leve</label><label><input type="radio" class="severidad-reaccion" name="severidad-reaccion-${index}" value="moderada"> Moderada</label><label><input type="radio" class="severidad-reaccion" name="severidad-reaccion-${index}" value="grave"> Grave</label></div>
                         </div>
                         <div class="form-group">
-                            <label>Gravedad:</label>
+                            <label>Gravedad (Regulatoria):</label>
                             <div class="flex space-x-2"><label><input type="radio" class="gravedad-reaccion" name="gravedad-reaccion-${index}" value="grave"> Grave</label><label><input type="radio" class="gravedad-reaccion" name="gravedad-reaccion-${index}" value="no-grave"> No Grave</label></div>
                         </div>
                         <div class="form-group">
@@ -267,6 +308,20 @@
                             </select>
                         </div>
                     </div>
+                    
+                    <!-- NUEVA SECCIÓN: CRITERIOS DE SERIEDAD (SAE) -->
+                    <div class="sae-criterios mt-6 p-4 border border-red-300 bg-red-50 rounded-lg">
+                        <h4 class="font-bold text-base mb-2 text-red-700">Criterios de Seriedad (SAE - Evento Adverso Serio)</h4>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                            <label><input type="checkbox" name="sae-criterio-${index}" value="muerte" data-field="reacciones[${index-1}].saeCriterio.muerte"> Muerte</label>
+                            <label><input type="checkbox" name="sae-criterio-${index}" value="hospitalizacion" data-field="reacciones[${index-1}].saeCriterio.hospitalizacion"> Hospitalización / Prolongación</label>
+                            <label><input type="checkbox" name="sae-criterio-${index}" value="discapacidad" data-field="reacciones[${index-1}].saeCriterio.discapacidad"> Discapacidad Persistente</label>
+                            <label><input type="checkbox" name="sae-criterio-${index}" value="amenaza-vida" data-field="reacciones[${index-1}].saeCriterio.amenazaVida"> Amenaza la Vida</label>
+                            <label><input type="checkbox" name="sae-criterio-${index}" value="anomalia-congenita" data-field="reacciones[${index-1}].saeCriterio.anomaliaCongenita"> Anomalía Congénita (Embarazo)</label>
+                            <label><input type="checkbox" name="sae-criterio-${index}" value="medicamente-importante" data-field="reacciones[${index-1}].saeCriterio.medicamenteImportante"> Médicamente Importante</label>
+                        </div>
+                    </div>
+                    <!-- FIN NUEVA SECCIÓN -->
 
                     <!-- Algoritmo de Causalidad de Naranjo -->
                     <div class="naranjo-section mt-8">
@@ -278,7 +333,7 @@
                                 <tr data-puntos="0"><td>2. ¿Apareció la reacción después de administrar el medicamento sospechoso?</td><td><label><input type="radio" name="p2-${index}" data-score="2" value="2"> +2</label></td><td><label><input type="radio" name="p2-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p2-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
                                 <tr data-puntos="0"><td>3. ¿Mejoró la reacción al suspender o administrar un antagonista específico?</td><td><label><input type="radio" name="p3-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p3-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p3-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
                                 <tr data-puntos="0"><td>4. ¿Reapareció la reacción al readministrar el medicamento?</td><td><label><input type="radio" name="p4-${index}" data-score="2" value="2"> +2</label></td><td><label><input type="radio" name="p4-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p4-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
-                                <tr data-puntos="0"><td>5. ¿Hay causas alternativas que por sí solas podrían haber causado la reacción?</td><td><label><input type="radio" name="p5-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p5-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p5-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
+                                <tr data-puntos="0"><td>5. ¿Hay causas alternativas que por sí solas podrían haber causado la reacción?</td><td><label><input type="radio" name="p5-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p5-${index}" data-score="2" value="2"> +2</label></td><td><label><input type="radio" name="p5-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
                                 <tr data-puntos="0"><td>6. ¿Reapareció la reacción con placebo?</td><td><label><input type="radio" name="p6-${index}" data-score="-1" value="-1"> -1</label></td><td><label><input type="radio" name="p6-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p6-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
                                 <tr data-puntos="0"><td>7. ¿Se detectó el medicamento en la sangre u otros fluidos?</td><td><label><input type="radio" name="p7-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p7-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p7-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
                                 <tr data-puntos="0"><td>8. ¿La reacción se volvió más severa al aumentar la dosis o menos severa al disminuirla?</td><td><label><input type="radio" name="p8-${index}" data-score="1" value="1"> +1</label></td><td><label><input type="radio" name="p8-${index}" data-score="0" value="0"> 0</label></td><td><label><input type="radio" name="p8-${index}" data-score="0" value="0"> 0</label></td><td class="puntaje">0</td></tr>
@@ -287,7 +342,24 @@
                             </tbody>
                         </table>
                         <div class="total-puntaje-naranjo font-bold text-lg mt-4">Puntaje Total: <span class="naranjo-score">0</span></div>
-                        <div class="resultado-naranjo-final naranjo-result text-center mt-2">Resultado de la Causalidad: <span class="causalidad-result result-dudosa">Aún no calculado</span></div>
+                        <!-- NUEVO ELEMENTO PARA MOSTRAR EL RESULTADO EN VIVO -->
+                        <div class="naranjo-result-display result-dudosa" id="naranjo-result-${index}">Resultado: Dudosa</div>
+                    </div>
+
+                    <!-- NUEVA SECCIÓN: Método OMS-UMC -->
+                    <div class="oms-umc-section mt-6 pt-4 border-t border-gray-200">
+                        <h3 class="font-bold text-base mb-4 text-teal-700">Evaluación de Causalidad (Método OMS-UMC)</h3>
+                        <div class="form-group">
+                            <label for="oms-umc-${index}">Clasificación por Juicio Clínico:</label>
+                            <select id="oms-umc-${index}" class="oms-umc-result-input" data-field="reacciones[${index-1}].causalidadOmsUmc">
+                                <option value="">Seleccione el resultado...</option>
+                                <option value="cierta" title="El evento es plausible biológicamente y la relación temporal es clara. Hay evidencia definitiva, p. ej., niveles en sangre o reexposición positiva (si es necesaria). No hay explicaciones alternativas.">Cierta</option>
+                                <option value="probable" title="El evento es plausible. La relación temporal es razonable y la reacción es consistente con la información del medicamento. Es poco probable que se deba a la enfermedad concurrente o a otros medicamentos.">Probable</option>
+                                <option value="posible" title="El evento es plausible. La relación temporal es compatible, pero el evento podría haber sido causado por la enfermedad concurrente u otros medicamentos. La información es insuficiente.">Posible</option>
+                                <option value="improbable" title="El evento o la relación temporal no es compatible con la información del medicamento. La enfermedad concurrente u otros medicamentos proporcionan una explicación más plausible.">Improbable</option>
+                                <option value="no-clasificable" title="Hay datos insuficientes o contradictorios. No se puede hacer una evaluación.">No Clasificable</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
             `;
@@ -308,6 +380,11 @@
                         <div class="form-group"><label>Frecuencia:</label><input type="text" data-field="concomitantes[${index-1}].frecuencia"></div>
                         <div class="form-group"><label>Fecha Inicio:</label><input type="date" data-field="concomitantes[${index-1}].fechaInicio"></div>
                         <div class="form-group"><label>Fecha Finalización:</label><input type="date" data-field="concomitantes[${index-1}].fechaFinal"></div>
+                    </div>
+                    <!-- NUEVO CAMPO DE INDICACIÓN -->
+                    <div class="form-group mt-4">
+                        <label for="indicacion-concomitante-${index}">Indicación Terapéutica:</label>
+                        <input type="text" id="indicacion-concomitante-${index}" placeholder="Motivo de la prescripción" data-field="concomitantes[${index-1}].indicacion">
                     </div>
                 </div>
             `;
@@ -336,8 +413,6 @@
          * @param {HTMLElement} reaccionContainer - El contenedor de la reacción actual.
          */
         function calculateReactionTimes(reaccionContainer) {
-            const index = reaccionContainer.dataset.index;
-            
             // 1. Duración de la Reacción (Fecha/Hora Fin - Fecha/Hora Inicio Reacción)
             const fechaInicioReac = reaccionContainer.querySelector('.fecha-inicio-reaccion')?.value;
             const horaInicioReac = reaccionContainer.querySelector('.hora-inicio-reaccion')?.value;
@@ -445,7 +520,7 @@
             showNotification('Formulario limpiado y listo para un nuevo reporte.', 'success');
         }
         
-        /** Agrega una nueva sección de Reacción (incluye Naranjo) */
+        /** Agrega una nueva sección de Reacción (incluye Naranjo y OMS-UMC) */
         function addReaccion(data = null) {
             reaccionCounter++;
             const container = document.getElementById('reacciones-container');
@@ -463,12 +538,14 @@
             calculateReactionTimes(newReaccionContainer); 
 
 
-            // Reasociar eventos de Naranjo al nuevo elemento
+            // CORRECCIÓN CLAVE: Adjuntar eventos de Naranjo al nuevo contenedor
             newReaccionContainer.querySelectorAll('.naranjo-table input[type="radio"]').forEach(radio => {
+                // Usamos 'change' para detectar cuando se selecciona el radio
                 radio.addEventListener('change', (e) => {
                     calculateNaranjoScore(e.target.closest('.reaccion-item'));
                 });
             });
+
 
             // Reasociar evento de eliminar
             if (reaccionCounter > 1) {
@@ -478,7 +555,7 @@
             }
         }
 
-        /** Calcula el score de Naranjo */
+        /** Calcula el score de Naranjo Y actualiza la UI en el formulario */
         function calculateNaranjoScore(container) {
             let totalScore = 0;
             container.querySelectorAll('.naranjo-table tbody tr').forEach(function(row) {
@@ -489,9 +566,7 @@
             });
 
             const scoreElement = container.querySelector('.naranjo-score');
-            const resultElement = container.querySelector('.causalidad-result');
-            
-            scoreElement.textContent = totalScore;
+            const resultElement = container.querySelector('.naranjo-result-display');
             
             let result = 'Dudosa';
             let resultClass = 'result-dudosa';
@@ -506,9 +581,19 @@
                 result = 'Posible';
                 resultClass = 'result-posible';
             }
-
-            resultElement.textContent = result;
-            resultElement.parentNode.className = `resultado-naranjo-final text-center mt-2 ${resultClass}`;
+            
+            scoreElement.textContent = totalScore;
+            
+            // --- ACTUALIZACIÓN DE UI EN VIVO ---
+            if (resultElement) {
+                // Limpiar clases de resultado previas
+                resultElement.classList.remove('result-definida', 'result-probable', 'result-posible', 'result-dudosa');
+                
+                // Aplicar nueva clase y texto
+                resultElement.classList.add(resultClass);
+                resultElement.textContent = `Resultado: ${result}`;
+            }
+            // ------------------------------------
         }
         
         /** Controla la visibilidad de los medicamentos concomitantes */
@@ -540,7 +625,10 @@
             });
         }
 
-        /** Extrae todos los datos del formulario con la estructura JSON */
+        /**
+         * Extrae todos los datos del formulario y realiza la validación de Grado 0.
+         * Retorna el objeto de datos si la validación pasa, o false si falla.
+         */
         function gatherFormData() {
             const data = {
                 notificador: {},
@@ -574,7 +662,7 @@
                 }
             });
 
-            // 2. Recolección de Reacciones (incluye Naranjo)
+            // 2. Recolección de Reacciones (incluye Naranjo y OMS-UMC)
             document.querySelectorAll('#reacciones-container .reaccion-item').forEach((container, index) => {
                 const reaccionData = {};
                 
@@ -588,19 +676,39 @@
                 reaccionData.severidad = container.querySelector(`.severidad-reaccion[name="severidad-reaccion-${index + 1}"]:checked`)?.value || 'N/A';
                 reaccionData.gravedad = container.querySelector(`.gravedad-reaccion[name="gravedad-reaccion-${index + 1}"]:checked`)?.value || 'N/A';
                 reaccionData.calidadInformacion = container.querySelector('.calidad-informacion')?.value || '0';
-
-
-                // Naranjo
+                
+                // Causalidad OMS-UMC
+                reaccionData.causalidadOmsUmc = container.querySelector('.oms-umc-result-input')?.value || 'N/A';
+                
+                // Criterios SAE
+                reaccionData.saeCriterio = {};
+                container.querySelectorAll(`.sae-criterios input[name="sae-criterio-${index + 1}"]:checked`).forEach(checkbox => {
+                    reaccionData.saeCriterio[checkbox.value] = true;
+                });
+                
+                // Naranjo (RECALCULO SEGURO EN gatherFormData)
                 const naranjoAnswers = {};
+                let totalScore = 0;
                 container.querySelectorAll('.naranjo-table tbody tr').forEach((qEl, qIndex) => {
                     const question = qEl.querySelector('td:first-child').textContent.trim();
-                    const answer = container.querySelector(`input[name="p${qIndex + 1}-${index + 1}"]:checked`)?.value || '0'; 
-                    naranjoAnswers[question] = answer;
+                    const selectedRadio = container.querySelector(`input[name="p${qIndex + 1}-${index + 1}"]:checked`);
+                    const score = selectedRadio ? parseInt(selectedRadio.dataset.score) : 0; 
+                    totalScore += score;
+                    naranjoAnswers[question] = score.toString(); // Guarda el score como string
                 });
 
+                let result = 'Dudosa';
+                if (totalScore >= 9) {
+                    result = 'Definida';
+                } else if (totalScore >= 5 && totalScore <= 8) {
+                    result = 'Probable';
+                } else if (totalScore >= 1 && totalScore <= 4) {
+                    result = 'Posible';
+                }
+                
                 reaccionData.naranjo = {
-                    score: parseInt(container.querySelector('.naranjo-score').textContent),
-                    resultado: container.querySelector('.causalidad-result').textContent,
+                    score: totalScore,
+                    resultado: result,
                     respuestas: naranjoAnswers
                 };
 
@@ -609,7 +717,7 @@
             
             // 3. Recolección de Medicamentos Concomitantes
             if (document.getElementById('concomitantes-si').checked) {
-                document.querySelectorAll('#concomitantes-list .concomitant-item').forEach((container) => {
+                document.querySelectorAll('#concomitantes-list .concomitant-item').forEach((container, index) => {
                     const concomitantData = {};
                     container.querySelectorAll('[data-field^="concomitantes"]').forEach(input => {
                         const fieldName = input.dataset.field.split('.').pop();
@@ -619,10 +727,108 @@
                 });
             }
 
+            // --- 4. VALIDACIÓN DEL CRITERIO MÍNIMO DE CALIDAD (GRADO 0) ---
+            
+            // A. Notificador Identificable (al menos un nombre o contacto)
+            const isNotifierIdentifiable = data.notificador.nombre || data.notificador.email || data.notificador.telefono;
+            
+            // B. Paciente Identificable (al menos edad, género o iniciales)
+            const isPatientIdentifiable = data.paciente.edad || data.paciente.genero || data.paciente.idIniciales;
+
+            // C. Medicamento Sospechoso (al menos denominación genérica o comercial)
+            const isMedSuspect = data.medicamentoSospechoso.denominacionGenerica || data.medicamentoSospechoso.nombreComercial;
+
+            // D. Reacción Adversa (al menos una reacción adversa principal)
+            const isReactionPresent = data.reacciones.length > 0 && data.reacciones[0].reaccionAdversa;
+
+            if (!isNotifierIdentifiable) {
+                showNotification('ERROR: Falla Criterio Grado 0. Debe proporcionar al menos el Nombre o algún contacto del Notificador.', 'error');
+                return false;
+            }
+            if (!isPatientIdentifiable) {
+                showNotification('ERROR: Falla Criterio Grado 0. Debe proporcionar al menos la Edad, Género o Iniciales del Paciente.', 'error');
+                return false;
+            }
+            if (!isMedSuspect) {
+                showNotification('ERROR: Falla Criterio Grado 0. Debe proporcionar la Denominación Genérica o Nombre Comercial del Medicamento Sospechoso.', 'error');
+                return false;
+            }
+            if (!isReactionPresent) {
+                showNotification('ERROR: Falla Criterio Grado 0. Debe describir la Reacción Adversa / EA principal.', 'error');
+                return false;
+            }
+            
+            // -------------------------------------------------------------
+            
             return data;
         }
 
-        // --- FUNCIONES DE GENERACIÓN DE PDF FORMAL ---
+        /**
+         * Determina la línea de tiempo de notificación regulatoria basada en el tipo de reporte y la seriedad.
+         * @param {Object} data - Los datos completos del formulario.
+         * @param {boolean} isSae - Si la reacción principal es un Evento Adverso Serio (SAE).
+         * @returns {Object} { message, colorClass }
+         */
+        function getNotificationTimeline(data, isSae) {
+            const reportType = data.reportType;
+            const tipoNotificador = data.notificador.tipo;
+
+            // Verificar si los criterios de fatalidad fueron marcados en la PRIMERA reacción
+            const isFatal = data.reacciones[0]?.saeCriterio?.muerte;
+            
+            // --- REGLA #1: EVENTO FATAL (7 DÍAS) ---
+            // Aplica a Estudios Clínicos y Post-Comercialización (Titular/Sistema Nacional)
+            if (isFatal) {
+                return { 
+                    message: "URGENTE (SAE FATAL). Notificación a COFEPRIS y al CNFV en un plazo MÁXIMO de 7 días naturales desde el conocimiento (Aplica para Estudios Clínicos y Post-Comercialización).", 
+                    colorClass: "bg-red-200 border-red-900 text-red-900" 
+                };
+            }
+
+            // --- REGLA #2: NO SAE (Eventos No Serios) ---
+            if (!isSae) {
+                // Estudios Clínicos (Consolidar en RAS/RFS)
+                if (reportType === 'clinico') {
+                     return { 
+                        message: "EVENTO NO SERIO (No SAE). Se consolida y se incluye en el Reporte Anual/Final de Seguridad (RAS/RFS) del Estudio Clínico. No requiere notificación individual urgente.", 
+                        colorClass: "bg-green-100 border-green-700 text-green-800"
+                    };
+                }
+
+                // Post-Comercialización (RPS)
+                // Si el origen es un paciente o profesional que notifica a la institución/TRS, NO deben notificar por RPS, sino remitir.
+                return { 
+                    message: "EVENTO NO SERIO (No SAE). NO REQUIERE NOTIFICACIÓN URGENTE. El notificador (si es paciente/profesional) debe remitir a la Unidad de Farmacovigilancia para su consolidación en el Reporte Periódico de Seguridad (RPS).", 
+                    colorClass: "bg-green-100 border-green-700 text-green-800"
+                };
+            }
+
+            // --- REGLA #3: SAE NO FATAL (15 DÍAS) ---
+            
+            // Lógica para Estudios Clínicos (SAE no Fatal)
+            if (reportType === 'clinico') {
+                return { 
+                    message: "URGENTE (SAE NO FATAL). Notificación a COFEPRIS en un plazo MÁXIMO de 15 días naturales desde el conocimiento.", 
+                    colorClass: "bg-orange-200 border-orange-900 text-orange-900"
+                };
+            }
+
+            // Lógica para Titular del Registro/Comunidad/Embarazo (Post-Comercialización SAE)
+            // Esto asume que el evento es Desconocido/Inesperado, que es la regla que activa los 15 días.
+            if (reportType === 'comunidad' || reportType === 'embarazo' || tipoNotificador === 'titular-registro') {
+                return { 
+                    message: "URGENTE (SAE NO FATAL). Notificación a COFEPRIS en un plazo MÁXIMO de 15 días naturales desde el conocimiento. (Aplica para eventos Desconocidos/Inesperados o serios).", 
+                    colorClass: "bg-yellow-200 border-yellow-900 text-yellow-900"
+                };
+            }
+
+            return { 
+                message: "ADVERTENCIA: Tipo de reporte/Notificador no clasificado para línea de tiempo. Se requiere revisión manual.", 
+                colorClass: "bg-gray-200 border-gray-900 text-gray-900"
+            };
+        }
+
+        // --- FUNCIONES DE GENERACIÓN DE PDF FORMAL (COMPLETADO Y CORREGIDO) ---
         
         /** Genera el HTML estructurado y con estilos inline para el PDF. */
         function generateReportHTML(data) {
@@ -670,8 +876,17 @@
 
                 let html = `<div style="margin-bottom: 10px; border-bottom: 1px solid #ccc; padding-bottom: 5px; margin-top: 25px;">
                                 <h4 style="font-size: 1.1rem; font-weight: bold; color: #1f2937;">${title}</h4>
-                            </div>
-                            <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.85rem;">
+                            </div>`;
+
+                validMeds.forEach((med, medIndex) => {
+                    
+                    if (medIndex > 0) {
+                         html += `<div style="border-top: 1px dashed #ddd; margin-top: 15px; padding-top: 15px;">`;
+                    } else {
+                         html += `<div>`;
+                    }
+                    
+                    html += `<table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 0.85rem;">
                                 <thead>
                                     <tr style="background-color: #e2e8f0;">
                                         <th style="padding: 8px; border: 1px solid #ddd;">Denominación Genérica</th>
@@ -680,19 +895,26 @@
                                         <th style="padding: 8px; border: 1px solid #ddd;">Inicio</th>
                                         <th style="padding: 8px; border: 1px solid #ddd;">Fin</th>
                                     </tr>
-                                </thead><tbody>`;
-
-                validMeds.forEach(med => {
-                    html += `<tr>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${med.denominacionGenerica || 'N/A'}</td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${med.nombreComercial || 'N/A'}</td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${med.dosis || 'N/A'} / ${med.frecuencia || 'N/A'}</td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${med.fechaInicio || 'N/A'}</td>
-                                <td style="padding: 8px; border: 1px solid #ddd;">${med.fechaFinal || 'N/A'}</td>
-                            </tr>`;
+                                </thead><tbody>
+                                    <tr>
+                                        <td style="padding: 8px; border: 1px solid #ddd;">${med.denominacionGenerica || 'N/A'}</td>
+                                        <td style="padding: 8px; border: 1px solid #ddd;">${med.nombreComercial || 'N/A'}</td>
+                                        <td style="padding: 8px; border: 1px solid #ddd;">${(med.dosis || 'N/A') + ' / ' + (med.frecuencia || 'N/A')}</td>
+                                        <td style="padding: 8px; border: 1px solid #ddd;">${med.fechaInicio || 'N/A'}</td>
+                                        <td style="padding: 8px; border: 1px solid #ddd;">${med.fechaFinal || 'N/A'}</td>
+                                    </tr>
+                                </tbody>
+                            </table>`;
+                            
+                    // Añadir la indicación debajo de la tabla
+                    if (med.indicacion) {
+                        html += `<p style="font-size: 0.9rem; font-weight: 600; margin-top: 5px;">Indicación Terapéutica: <span style="font-weight: normal;">${med.indicacion}</span></p>`;
+                    }
+                    
+                    html += `</div>`;
                 });
 
-                html += `</tbody></table>`;
+                html += `</div>`; // Cierra el contenedor principal
                 return html;
             }
 
@@ -726,9 +948,20 @@
                 frecuencia: data.medicamentoSospechoso.frecuencia,
                 fechaInicio: data.medicamentoSospechoso.fechaInicio,
                 fechaFinal: data.medicamentoSospechoso.fechaFinal,
+                indicacion: data.medicamentoSospechoso.indicacion, // Incluir la indicación
             }];
             
             let reactionsHTML = '';
+
+            // Mapeo para nombres y clases de OMS-UMC
+            const omsUmcMap = {
+                'cierta': { name: 'Cierta', class: 'oms-umc-cierta' },
+                'probable': { name: 'Probable', class: 'oms-umc-probable' },
+                'posible': { name: 'Posible', class: 'oms-umc-posible' },
+                'improbable': { name: 'Improbable', class: 'oms-umc-improbable' },
+                'no-clasificable': { name: 'No Clasificable', class: 'oms-umc-n/a' },
+                'N/A': { name: 'No Clasificado', class: 'oms-umc-n/a' }
+            };
             
             data.reacciones.forEach((reaccion, index) => {
                 
@@ -749,6 +982,7 @@
                     ];
                     
                     questionList.forEach((question, qIndex) => {
+                        // El valor es ahora un string con el score numérico
                         const scoreStr = reaccion.naranjo.respuestas[question] || '0'; 
                         const score = parseInt(scoreStr);
                         
@@ -759,14 +993,38 @@
                     });
                 }
 
-                const causalidadClass = reaccion.naranjo.resultado === 'Definida' ? '#d1fae5' : 
-                                         reaccion.naranjo.resultado === 'Probable' ? '#fef9c3' : 
-                                         reaccion.naranjo.resultado === 'Posible' ? '#fce7f3' : '#e0f2fe';
+                // Causalidad Naranjo
+                const causalidadNaranjo = reaccion.naranjo.resultado;
+                const naranjoClass = causalidadNaranjo === 'Definida' ? '#d1fae5' : 
+                                         causalidadNaranjo === 'Probable' ? '#fef9c3' : 
+                                         causalidadNaranjo === 'Posible' ? '#fce7f3' : '#e0f2fe';
+                const naranjoColor = causalidadNaranjo === 'Definida' ? '#065f46' : 
+                                         causalidadNaranjo === 'Probable' ? '#854d0e' : 
+                                         causalidadNaranjo === 'Posible' ? '#9d174d' : '#075985';
+
+                // Causalidad OMS-UMC
+                const omsUmcData = omsUmcMap[reaccion.causalidadOmsUmc] || omsUmcMap['N/A'];
                 
-                const causalidadColor = reaccion.naranjo.resultado === 'Definida' ? '#065f46' : 
-                                         reaccion.naranjo.resultado === 'Probable' ? '#854d0e' : 
-                                         reaccion.naranjo.resultado === 'Posible' ? '#9d174d' : '#075985';
-                                        
+                // Criterios SAE seleccionados para el PDF
+                const saeCriteriosSeleccionados = Object.keys(reaccion.saeCriterio || {})
+                    .filter(key => reaccion.saeCriterio[key])
+                    .map(key => {
+                        // Mapeo amigable para el PDF
+                        const map = {
+                            'muerte': 'Muerte',
+                            'hospitalizacion': 'Hospitalización / Prolongación',
+                            'discapacidad': 'Discapacidad Persistente',
+                            'amenaza-vida': 'Amenaza la Vida',
+                            'anomalia-congenita': 'Anomalía Congénita',
+                            'medicamente-importante': 'Médicamente Importante'
+                        };
+                        return map[key] || key;
+                    })
+                    .join(', ');
+                    
+                const isSae = saeCriteriosSeleccionados.length > 0;
+
+
                 reactionsHTML += `
                     <div style="margin-top: 25px; border: 1px solid #ccc; padding: 15px; border-radius: 8px; page-break-inside: avoid;">
                         <h4 style="font-size: 1.2rem; font-weight: bold; color: #ef4444; border-bottom: 1px solid #fecaca; padding-bottom: 5px; margin-bottom: 15px;">Reacción Adversa #${index + 1}: ${reaccion.reaccionAdversa || 'Sin Título'}</h4>
@@ -774,45 +1032,72 @@
                         <!-- Datos de la Reacción -->
                         <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 0.9rem;">
                             <tr>
+                                <td style="width: 25%; font-weight: 600; padding: 5px;">Duración (Auto):</td><td style="width: 25%; padding: 5px;">${reaccion.duracion || 'N/A'}</td>
+                                <td style="width: 25%; font-weight: 600; padding: 5px;">Tiempo Apar. (Auto):</td><td style="width: 25%; padding: 5px;">${reaccion.tiempoAparicion || 'N/A'}</td>
+                            </tr>
+                            <tr>
                                 <td style="width: 25%; font-weight: 600; padding: 5px;">MedDRA:</td><td style="width: 25%; padding: 5px;">${reaccion.terminologiaMeddra || 'N/A'}</td>
                                 <td style="width: 25%; font-weight: 600; padding: 5px;">Inicio:</td><td style="width: 25%; padding: 5px;">${reaccion.fechaInicio || 'N/A'} ${reaccion.horaInicio || ''}</td>
                             </tr>
                             <tr>
-                                <td style="font-weight: 600; padding: 5px;">Duración:</td><td style="padding: 5px;">${reaccion.duracion || 'N/A'}</td>
                                 <td style="font-weight: 600; padding: 5px;">Severidad:</td><td style="padding: 5px; text-transform: capitalize;">${reaccion.severidad || 'N/A'}</td>
-                            </tr>
-                            <tr>
                                 <td style="font-weight: 600; padding: 5px;">Gravedad:</td><td style="padding: 5px; text-transform: capitalize;">${reaccion.gravedad?.replace('-', ' ') || 'N/A'}</td>
-                                <td style="font-weight: 600; padding: 5px;">Calidad Inf.:</td><td style="padding: 5px;">${reaccion.calidadInformacion || '0'}</td>
                             </tr>
                         </table>
+                        
+                        <!-- Resumen Seriedad (SAE) -->
+                        <div style="background-color: ${isSae ? '#fef2f2' : '#f9fafb'}; border-left: 5px solid ${isSae ? '#ef4444' : '#6b7280'}; padding: 8px; margin-bottom: 15px;">
+                            <p style="font-weight: bold; color: ${isSae ? '#ef4444' : '#6b7280'}; font-size: 0.9rem;">
+                                CLASIFICACIÓN SAE: <span style="font-weight: 600; text-transform: uppercase;">${isSae ? 'SÍ, EVENTO ADVERSO SERIO (SAE)' : 'NO ES CONSIDERADO SAE'}</span>
+                            </p>
+                            ${isSae ? `<p style="font-size: 0.8rem; margin-top: 5px;">Criterios Marcados: ${saeCriteriosSeleccionados}</p>` : ''}
+                        </div>
 
                         <p style="font-weight: 600; margin-top: 10px;">Descripción Detallada:</p>
                         <p style="padding: 8px; border: 1px dashed #ddd; background-color: #fafafa; white-space: pre-wrap; font-size: 0.9rem;">${reaccion.descripcionReaccion || 'Sin descripción detallada.'}</p>
                         
                         <!-- Resultados de Causalidad -->
                         <div style="margin-top: 20px; border-top: 1px solid #0d9488; padding-top: 10px;">
-                            <h5 style="font-size: 1.1rem; font-weight: bold; color: #0d9488; margin-bottom: 10px;">Resultado de Causalidad (Algoritmo de Naranjo)</h5>
-                            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                                <div style="flex-grow: 1; margin-right: 15px;">
-                                    <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
+                            <h5 style="font-size: 1.1rem; font-weight: bold; color: #0d9488; margin-bottom: 10px;">Evaluación de Causalidad</h5>
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+                                
+                                <!-- Columna Naranjo -->
+                                <div style="flex-grow: 1; border: 1px solid #ccc; border-radius: 5px; padding: 10px; flex-basis: 60%;">
+                                    <h6 style="font-weight: bold; margin-bottom: 8px; color: #4b5563;">Algoritmo de Naranjo (Puntaje)</h6>
+                                    <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-bottom: 8px;">
                                         <thead>
-                                            <tr style="background-color: #e6fffa;"><th style="padding: 5px; border: 1px solid #ccc; width: 85%;">Criterio de Naranjo</th><th style="padding: 5px; border: 1px solid #ccc; width: 15%;">Puntos</th></tr>
+                                            <tr style="background-color: #e6fffa;"><th style="padding: 5px; border: 1px solid #ccc; width: 80%;">Criterio</th><th style="padding: 5px; border: 1px solid #ccc; width: 20%;">Puntos</th></tr>
                                         </thead>
                                         <tbody>${naranjoRows}</tbody>
                                     </table>
-                                </div>
-                                <div style="width: 20%; text-align: center; flex-shrink: 0; padding: 10px; border: 1px solid #ccc; border-radius: 5px;">
-                                    <p style="font-size: 0.9rem; font-weight: bold; color: #4b5563;">Puntaje Final</p>
-                                    <p style="font-size: 2.2rem; font-weight: bold; color: #0d9488; margin: 5px 0;">${reaccion.naranjo.score}</p>
-                                    <p style="padding: 8px; border-radius: 5px; font-weight: bold; color: ${causalidadColor}; background-color: ${causalidadClass};">
-                                        ${reaccion.naranjo.resultado}
+                                    <p style="font-size: 0.9rem; font-weight: bold; text-align: right;">Puntaje Total: ${reaccion.naranjo.score}</p>
+                                    <p style="padding: 8px; border-radius: 5px; font-weight: bold; color: ${naranjoColor}; background-color: ${naranjoClass}; text-align: center;">
+                                        Resultado Naranjo: ${causalidadNaranjo}
                                     </p>
+                                </div>
+                                
+                                <!-- Columna OMS-UMC -->
+                                <div style="flex-grow: 1; border: 1px solid #ccc; border-radius: 5px; padding: 10px; flex-basis: 40%; text-align: center;">
+                                    <h6 style="font-weight: bold; margin-bottom: 8px; color: #4b5563;">Criterio OMS-UMC (Juicio Clínico)</h6>
+                                    <div style="height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+                                        <p style="padding: 10px 15px; border-radius: 5px; font-weight: bold; font-size: 1rem; color: #1f2937; margin: 0; 
+                                            background-color: ${omsUmcData.class.includes('cierta') ? '#d1fae5' : omsUmcData.class.includes('probable') ? '#fef9c3' : omsUmcData.class.includes('posible') ? '#fce7f3' : '#e0f2fe'};
+                                            color: ${omsUmcData.class.includes('cierta') ? '#065f46' : omsUmcData.class.includes('probable') ? '#854d0e' : omsUmcData.class.includes('posible') ? '#9d174d' : '#075985'};
+                                        ">
+                                            ${omsUmcData.name.toUpperCase()}
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>`;
             });
+
+            // Determinar si alguna reacción es SAE
+            const isAnySae = data.reacciones.some(r => Object.keys(r.saeCriterio || {}).length > 0);
+            
+            // Obtener el tiempo de notificación dinámico
+            const timeline = getNotificationTimeline(data, isAnySae);
 
 
             // --- Estructura Principal del Reporte PDF ---
@@ -865,9 +1150,20 @@
                     </div>
 
                     <!-- Secciones de Reacción y Causalidad -->
-                    <div style="page-break-before: auto;">
+                    <div style="page-break-before: always;"> 
                         <h2 style="font-size: 1.5rem; font-weight: bold; color: #0d9488; margin-bottom: 15px; border-bottom: 2px solid #0d9488; padding-bottom: 5px; margin-top: 30px;">5. Reacciones Adversas y Evaluación de Causalidad</h2>
                         ${reactionsHTML}
+                    </div>
+
+                    <!-- LEYENDA DE TIEMPOS DE NOTIFICACIÓN NOM-220 (AÑADIDA) -->
+                    <div style="margin-top: 30px; padding: 15px; border: 2px solid; border-radius: 8px; 
+                         background-color: ${timeline.colorClass.includes('bg-red-200') ? '#fecaca' : timeline.colorClass.includes('bg-orange-200') ? '#ffecc6' : timeline.colorClass.includes('bg-yellow-200') ? '#fffbe7' : timeline.colorClass.includes('bg-green-100') ? '#d1fae5' : '#e5e7eb'};
+                         border-color: ${timeline.colorClass.includes('border-red-900') ? '#7f1d1d' : timeline.colorClass.includes('border-orange-900') ? '#9a3412' : timeline.colorClass.includes('border-yellow-900') ? '#854d0e' : timeline.colorClass.includes('border-green-700') ? '#065f46' : '#9ca3af'}; 
+                         color: ${timeline.colorClass.includes('text-red-900') ? '#7f1d1d' : timeline.colorClass.includes('text-orange-900') ? '#9a3412' : timeline.colorClass.includes('text-yellow-900') ? '#854d0e' : timeline.colorClass.includes('text-green-800') ? '#065f46' : '#4b5563'};">
+                        
+                        <p style="font-weight: bold; margin-bottom: 5px; font-size: 1rem;">GUÍA REGULATORIA (NOM-220):</p>
+                        <p style="font-size: 0.95rem;">${timeline.message}</p>
+                        ${timeline.colorClass.includes('red') || timeline.colorClass.includes('orange') ? '<p style="margin-top: 8px; font-style: italic; font-size: 0.85rem;">*El tiempo de reporte inicia desde el día de conocimiento del evento.</p>' : ''}
                     </div>
 
                     <!-- Pie de página o sección de firma -->
@@ -906,13 +1202,9 @@
             document.getElementById('concomitantes-no').addEventListener('change', toggleConcomitantes);
 
             // 4. Delegación de eventos para el algoritmo de Naranjo
-            document.getElementById('reacciones-container').addEventListener('change', (e) => {
-                if (e.target.closest('.naranjo-table') && e.target.type === 'radio') {
-                    calculateNaranjoScore(e.target.closest('.reaccion-item'));
-                }
-            });
-
-            // 5. NUEVO: Eventos para recalcular tiempos al cambiar los datos del medicamento
+            // El evento de Naranjo ya está asociado correctamente en addReaccion. Dejamos este listener general para posibles radios/checkboxes futuros.
+            
+            // 5. Eventos para recalcular tiempos al cambiar los datos del medicamento
             document.querySelectorAll('.med-time-input').forEach(input => {
                 input.addEventListener('change', () => {
                     document.querySelectorAll('.reaccion-item').forEach(calculateReactionTimes);
@@ -920,30 +1212,24 @@
             });
 
 
-            // 6. PDF Export 
+            // 6. PDF Export (Modificado para usar la validación de gatherFormData)
              document.getElementById('exportar-pdf').addEventListener('click', function() {
                 const $btn = this;
                 $btn.disabled = true;
                 $btn.textContent = 'Generando...';
 
-                // 1. Recolectar datos
+                // 1. Recolectar datos y validar
                 const reportData = gatherFormData();
+
+                // Si gatherFormData retornó false, la validación falló y ya mostró un error.
+                if (!reportData) {
+                    $btn.disabled = false;
+                    $btn.textContent = 'Exportar PDF';
+                    return;
+                }
+                
                 const templateElement = document.getElementById('pdf-report-template');
                 
-                // Validación mínima para PDF
-                if (!reportData.reportType || reportData.reportType === 'none') {
-                    showNotification('ERROR: Seleccione el Tipo de Reporte.', 'error');
-                    $btn.disabled = false;
-                    $btn.textContent = 'Exportar PDF';
-                    return;
-                }
-                if (reportData.reacciones.length === 0 || !reportData.reacciones[0].reaccionAdversa) {
-                    showNotification('ERROR: Complete al menos el campo "Reacción Adversa / EA" de la Reacción #1.', 'error');
-                    $btn.disabled = false;
-                    $btn.textContent = 'Exportar PDF';
-                    return;
-                }
-
                 // 2. Generar el contenido estructurado del reporte
                 templateElement.innerHTML = generateReportHTML(reportData);
 
